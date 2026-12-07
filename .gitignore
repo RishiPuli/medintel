@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+build/
+dist/
+.venv/
+venv/
+
+# Environment & Local DB
+.env
+*.db
+*.sqlite
+*.sqlite3
+
+# Generated large binary artifacts (rebuilt via pipeline CLI)
+data/raw/
+data/processed/*.parquet
+data/processed/*.csv
+data/processed/*.json
+artifacts/models/*.joblib
+artifacts/models/*.ubj
+artifacts/retrieval/*.npz
+artifacts/retrieval/*.npy
+artifacts/retrieval/*.joblib
+artifacts/retrieval/*.pt
+artifacts/retrieval/*.json
+artifacts/reports/*.json
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

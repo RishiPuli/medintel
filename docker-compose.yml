@@ -1,0 +1,41 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: medintel-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-medintel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-medintel}
+      POSTGRES_DB: ${POSTGRES_DB:-medintel}
+    ports:
+      - "5432:5432"
+    volumes:
+      - medintel_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-medintel} -d ${POSTGRES_DB:-medintel}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    container_name: medintel-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      MEDINTEL_ENV: production
+      MEDINTEL_DATABASE_URL: postgresql+psycopg://medintel:medintel@postgres:5432/medintel
+      MEDINTEL_ALLOW_SQLITE_FALLBACK: "false"
+      MEDINTEL_API_HOST: 0.0.0.0
+      MEDINTEL_API_PORT: "8000"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./artifacts:/app/artifacts
+    command: >
+      sh -c "python -m medintel.cli pipeline --seed-db &&
+             uvicorn medintel.api.main:app --host 0.0.0.0 --port 8000"
+
+volumes:
+  medintel_pgdata:
