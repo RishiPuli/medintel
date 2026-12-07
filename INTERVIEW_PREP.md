@@ -155,23 +155,115 @@ All metrics below were observed directly from running `python -m medintel.cli pi
 
 ---
 
-## 6. Live Demo Commands (For Interviews)
+## 6. How to Run the Project (Step-by-Step)
 
+### Option A: Local Python Run (Windows PowerShell)
+```powershell
+# 1. Clone and enter project directory
+git clone https://github.com/RishiPuli/medintel.git
+cd medintel
+
+# 2. Install dependencies (editable package optional)
+pip install -r requirements.txt
+
+# 3. Copy environment template (uses PostgreSQL if available, or falls back to local SQLite)
+Copy-Item .env.example .env
+
+# 4. Run the full end-to-end pipeline:
+#    - Generates 12,500 HIPAA de-identified patient encounters
+#    - Runs hypothesis tests (p < 0.05 with BH-FDR)
+#    - Trains XGBoost + computes SHAP profiles
+#    - Generates 25,500 medical abstracts, builds BM25 + Dense indices & benchmarks
+#    - Seeds the database tables
+$env:PYTHONPATH = "src"
+python -m medintel.cli pipeline --seed-db
+
+# 5. Run the automated test suite (6 tests)
+pytest tests
+
+# 6. Start the FastAPI server & Clinical Dashboard
+uvicorn medintel.api.main:app --host 127.0.0.1 --port 8000
+# (or: python -m medintel.cli serve)
+```
+
+### Option B: Local Python Run (macOS / Linux)
 ```bash
-# 1. Run full pipeline (12.5K patients, hypothesis tests, XGBoost+SHAP, 25.5K abstracts, DB seed)
+git clone https://github.com/RishiPuli/medintel.git
+cd medintel
+pip install -r requirements.txt
+cp .env.example .env
+
 PYTHONPATH=src python -m medintel.cli pipeline --seed-db
-
-# 2. Run test suite
 PYTHONPATH=src pytest tests
-
-# 3. Start FastAPI server + dashboard
 PYTHONPATH=src python -m medintel.cli serve
 ```
 
-**Sample API Calls (Live on `http://127.0.0.1:8000`):**
-- **Dashboard UI:** `http://127.0.0.1:8000/`
-- **Swagger Docs:** `http://127.0.0.1:8000/docs`
-- **Health Check:** `GET http://127.0.0.1:8000/health`
-- **Predict + SHAP + Evidence:** `POST http://127.0.0.1:8000/api/v1/predict`
-- **Hybrid Evidence Search:** `POST http://127.0.0.1:8000/api/v1/evidence/search`
-- **Hypothesis Test Results ($p < 0.05$):** `GET http://127.0.0.1:8000/api/v1/analytics/risk-factors?significant_only=true`
+### Option C: Using Local PostgreSQL Explicitly
+If you have PostgreSQL running locally, create the `medintel` user and database, update `MEDINTEL_DATABASE_URL` in `.env`, and disable fallback:
+```env
+MEDINTEL_DATABASE_URL=postgresql+psycopg://medintel:medintel@localhost:5432/medintel
+MEDINTEL_ALLOW_SQLITE_FALLBACK=false
+```
+Then run:
+```bash
+PYTHONPATH=src python -m medintel.cli pipeline --seed-db --force-refresh-db
+PYTHONPATH=src python -m medintel.cli serve
+```
+
+### Option D: Docker & Docker Compose (PostgreSQL 16 + FastAPI)
+```bash
+cp .env.example .env
+docker compose up --build
+```
+On first boot, the `api` container waits for the `postgres` healthcheck, runs `python -m medintel.cli pipeline --seed-db` automatically if artifacts are absent, and starts `uvicorn` on port `8000`.
+
+### Option E: Cloud Deployment (Render Blueprint)
+1. Push repository changes to GitHub (`https://github.com/RishiPuli/medintel`).
+2. In Render, choose **New → Blueprint**, connect `RishiPuli/medintel`, and apply `render.yaml` (provisions both `medintel-postgres` and the Docker `medintel-api` service).
+
+---
+
+## 7. Live Demo Endpoints & Sample Requests
+
+Once running, open:
+- **Clinical Dashboard UI:** `http://127.0.0.1:8000/`
+- **Interactive Swagger / OpenAPI Docs:** `http://127.0.0.1:8000/docs`
+
+**Verify Health (`GET /health`):**
+```bash
+curl http://127.0.0.1:8000/health
+```
+
+**Predict 30-Day Readmission + SHAP + Matched Evidence (`POST /api/v1/predict`):**
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/predict \
+  -H "Content-Type: application/json" \
+  -d '{
+    "patient_token": "PT-DEMO001",
+    "age": 75,
+    "primary_diagnosis_group": "Heart Failure",
+    "discharge_disposition": "SNF",
+    "num_prior_inpatient_visits": 3,
+    "charlson_comorbidity_index": 6,
+    "bnp_elevated": 1,
+    "egfr": 31.5,
+    "follow_up_scheduled": 0,
+    "include_evidence": true
+  }'
+```
+
+**Hybrid BM25 + Dense Evidence Search (`POST /api/v1/evidence/search`):**
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/evidence/search \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "SGLT2 inhibitors reducing cardiac bounce-back in elderly heart failure",
+    "mode": "hybrid",
+    "top_k": 5
+  }'
+```
+
+**Significant Risk Factors (`GET /api/v1/analytics/risk-factors?significant_only=true`):**
+```bash
+curl "http://127.0.0.1:8000/api/v1/analytics/risk-factors?significant_only=true"
+```
