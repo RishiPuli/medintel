@@ -17,25 +17,31 @@ services:
       retries: 10
 
   api:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
     container_name: medintel-api
     depends_on:
       postgres:
         condition: service_healthy
     environment:
       MEDINTEL_ENV: production
-      MEDINTEL_DATABASE_URL: postgresql+psycopg://medintel:medintel@postgres:5432/medintel
+      MEDINTEL_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-medintel}:${POSTGRES_PASSWORD:-medintel}@postgres:5432/${POSTGRES_DB:-medintel}
       MEDINTEL_ALLOW_SQLITE_FALLBACK: "false"
       MEDINTEL_API_HOST: 0.0.0.0
       MEDINTEL_API_PORT: "8000"
     ports:
       - "8000:8000"
     volumes:
-      - ./data:/app/data
-      - ./artifacts:/app/artifacts
+      - medintel_data:/app/data
+      - medintel_artifacts:/app/artifacts
     command: >
-      sh -c "python -m medintel.cli pipeline --seed-db &&
+      sh -c "if [ ! -f /app/artifacts/models/readmission_pipeline.joblib ]; then
+               python -m medintel.cli pipeline --seed-db;
+             fi &&
              uvicorn medintel.api.main:app --host 0.0.0.0 --port 8000"
 
 volumes:
   medintel_pgdata:
+  medintel_data:
+  medintel_artifacts:
