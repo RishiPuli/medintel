@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: medintel-api
+    runtime: docker
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: MEDINTEL_ENV
+        value: production
+      - key: MEDINTEL_ALLOW_SQLITE_FALLBACK
+        value: "false"
+      - key: MEDINTEL_DATABASE_URL
+        fromDatabase:
+          name: medintel-postgres
+          property: connectionString
+
+databases:
+  - name: medintel-postgres
+    plan: basic-256mb
+    databaseName: medintel
+    user: medintel

@@ -24,10 +24,19 @@ from medintel.db.models import (
 logger = logging.getLogger(__name__)
 
 
+def _normalize_database_url(url: str) -> str:
+    """Normalize PaaS Postgres URLs (postgres:// or postgresql://) for SQLAlchemy + psycopg3."""
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url[len("postgres://") :]
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + url[len("postgresql://") :]
+    return url
+
+
 def build_engine(settings: Settings | None = None) -> tuple[Engine, str]:
     """Create SQLAlchemy Engine targeting PostgreSQL with optional SQLite fallback."""
     cfg = settings or get_settings()
-    primary_url = cfg.database_url
+    primary_url = _normalize_database_url(cfg.database_url)
 
     if primary_url.startswith("sqlite"):
         engine = create_engine(
